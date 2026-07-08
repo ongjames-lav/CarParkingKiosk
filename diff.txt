@@ -1,0 +1,517 @@
+--- kiosk_server_+w.py
++++ kiosk_server.py
+@@ -17,5 +17,5 @@
+ ticket_config_cache = {
+     "ParkingName": "SPAZE PARKING",
+-    "CenterText": "WELCOME"
++    "CenterText": "WELCOME TO MEGALAND"
+ }
+ 
+@@ -99,12 +99,10 @@
+ 
+ /* ── TAP CARD ── */
+-.tap-card{background:transparent;border:none;border-radius:14px;padding:24px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;justify-content:center;flex:1;min-height:0;position:relative;overflow:hidden;}
++.kiosk-container{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;flex:1;width:100%;z-index:10;}
++.tap-card{background:transparent;border:none;border-radius:16px;padding:24px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;justify-content:center;width:280px;height:180px;position:relative;overflow:hidden;}
+ .tap-ring{width:54px;height:54px;border-radius:50%;border:2px solid #3b82f6;background:rgba(59,130,246,.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+ .tap-ring i{font-size:24px;color:#60a5fa;}
+ .tap-title{font-size:14px;font-weight:700;color:#f1f5f9;}
+ .tap-sub{font-size:10px;color:#7e8fb3;font-weight:500;line-height:1.4;}
+-.tap-pulse{width:100%;max-width:140px;height:3px;background:#1c2740;border-radius:2px;overflow:hidden;}
+-.tap-pulse-inner{height:100%;background:#3b82f6;border-radius:2px;animation:scan 2s ease-in-out infinite;}
+-@keyframes scan{0%{width:0;margin-left:0;}50%{width:100%;margin-left:0;}51%{width:0;margin-left:100%;}100%{width:0;margin-left:100%;}}
+ 
+ /* ── CARD SUCCESS STATE ── */
+@@ -121,5 +119,4 @@
+   gap:8px;padding:14px;
+   opacity:0;pointer-events:none;
+-  transition:opacity 0.15s ease-out;
+   z-index:10;
+ }
+@@ -163,22 +160,38 @@
+ .card-info.already-parked .card-plate{color:#f87171;border-color:#7f1d1d;background:#1a0808;}
+ 
++/* ── PRINTING OVERLAY STATE ── */
++.print-info {
++  position:absolute;top:0;left:0;right:0;bottom:0;
++  background:transparent;
++  border-radius:16px;
++  display:flex;flex-direction:column;align-items:center;justify-content:center;
++  gap:8px;padding:14px;
++  opacity:0;pointer-events:none;
++  z-index:10;
++}
++.print-info.show { opacity:1; }
++.print-led-indicator { width:46px;height:46px;border-radius:50%;background:rgba(251,191,36,0.15);border:2px solid #fbbf24;display:flex;align-items:center;justify-content:center; }
++.print-led-indicator i { font-size:22px;color:#fbbf24; }
++.print-state-title { font-size:15px;font-weight:800;color:#f1f5f9;text-align:center; }
++.print-state-sub { font-size:11px;font-weight:700;color:#60a5fa;letter-spacing:1px;text-transform:uppercase;text-align:center; }
++.print-state-desc { font-size:9px;color:#5b6b8c;font-family:'JetBrains Mono',monospace;text-align:center; }
++
+ /* Hide default base elements when overlay is active */
+ .tap-card.success .tap-ring, .tap-card.success .tap-title, .tap-card.success .tap-sub,
+ .tap-card.error .tap-ring, .tap-card.error .tap-title, .tap-card.error .tap-sub,
+ .tap-card.expired .tap-ring, .tap-card.expired .tap-title, .tap-card.expired .tap-sub,
+-.tap-card.already-parked .tap-ring, .tap-card.already-parked .tap-title, .tap-card.already-parked .tap-sub {
++.tap-card.already-parked .tap-ring, .tap-card.already-parked .tap-title, .tap-card.already-parked .tap-sub,
++.tap-card.printing .tap-ring, .tap-card.printing .tap-title, .tap-card.printing .tap-sub {
+   opacity: 0;
+   pointer-events: none;
+ }
+ 
+-
+-
+ .barrier-lbl{font-size:11px;font-weight:700;color:#7e8fb3;letter-spacing:2px;text-transform:uppercase;text-align:center;display:flex;align-items:center;gap:6px;}
+ .barrier-lbl i{font-size:13px;color:#3b82f6;}
+ 
+-.welcome-banner{width:100%;padding:30px 16px 10px;text-align:center;flex-shrink:0;opacity:1;overflow:hidden;transition:opacity .3s ease;max-width:800px;margin:0 auto;}
++.welcome-banner{width:100%;padding:30px 16px 10px;text-align:center;flex-shrink:0;opacity:1;overflow:hidden;max-width:100%;margin:0 auto;}
+ .welcome-banner.hidden{opacity:0;pointer-events:none;}
+ .welcome-banner-label{display:none;}
+-.welcome-banner-text{font-size:48px;font-weight:900;color:#ffffff;letter-spacing:2px;line-height:1.1;word-break:break-word;text-transform:uppercase;text-shadow:0px 4px 20px rgba(0,0,0,0.6);}
++.welcome-banner-text{font-size:58px;font-weight:900;color:#ffffff;letter-spacing:2px;line-height:1.1;text-transform:uppercase;text-shadow:0px 4px 20px rgba(0,0,0,0.6);white-space:nowrap;}
+ 
+ .barrier-stage{width:100%;flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;}
+@@ -224,25 +237,4 @@
+     <div class="hero-overlay"></div>
+ 
+-    <!-- print overlay -->
+-    <div class="print-overlay" id="print-overlay" style="position:absolute;inset:0;background:rgba(4,8,16,.92);display:none;align-items:center;justify-content:center;z-index:50;">
+-      <div style="background:#13213d;border:1px solid #2d4a7a;border-radius:20px;padding:36px 44px;display:flex;flex-direction:column;align-items:center;gap:18px;min-width:280px;text-align:center;">
+-        <div id="print-icon-wrap" style="width:80px;height:80px;border-radius:50%;background:rgba(251,191,36,.12);border:2px solid rgba(251,191,36,.4);display:flex;align-items:center;justify-content:center;transition:all 0.4s ease;">
+-          <i class="ti ti-printer" id="print-icon" style="font-size:36px;color:#fbbf24;"></i>
+-        </div>
+-        <div id="print-title" style="font-size:18px;font-weight:800;color:#f1f5f9;">Printing ticket...</div>
+-        <div id="print-sub" style="font-size:12px;color:#7e8fb3;font-weight:600;">Please wait</div>
+-        <div id="print-led" style="width:10px;height:10px;border-radius:50%;background:#fbbf24;animation:blink 1s infinite;"></div>
+-        <!-- waiting state (hidden until printing done) -->
+-        <div id="print-confirm-row" style="display:none;flex-direction:column;align-items:center;gap:10px;">
+-          <div style="display:flex;align-items:center;gap:8px;">
+-            <div style="width:8px;height:8px;border-radius:50%;background:#3b82f6;animation:blink 1.4s infinite;"></div>
+-            <span style="font-size:11px;font-weight:700;color:#60a5fa;letter-spacing:1.5px;text-transform:uppercase;">Waiting for confirmation</span>
+-            <div style="width:8px;height:8px;border-radius:50%;background:#3b82f6;animation:blink 1.4s infinite 0.5s;"></div>
+-          </div>
+-          <div style="font-size:10px;color:#4a5c7a;font-weight:500;">Attendant must confirm to open gate</div>
+-        </div>
+-      </div>
+-    </div>
+-
+ 
+     <div class="welcome-banner" id="welcome-banner">
+@@ -251,125 +243,32 @@
+     </div>
+ 
+-    <div class="barrier-stage">
+-      <svg id="barrier-svg" viewBox="-20 0 760 360" preserveAspectRatio="xMidYMax meet">
+-        <defs>
+-          <pattern id="bstripe" width="26" height="26" patternUnits="userSpaceOnUse">
+-            <rect width="26" height="26" fill="#e2433d"/>
+-            <rect width="13" height="26" fill="#fff" opacity="0.92"/>
+-          </pattern>
+-          <clipPath id="car-clip">
+-            <rect x="230" y="0" width="530" height="360"/>
+-          </clipPath>
+-
+-          <!-- car paint: dark-light-dark vertical sweep so the hood reads as curved metal -->
+-          <linearGradient id="carBodyGrad" x1="0" y1="0" x2="0" y2="1">
+-            <stop offset="0%"  stop-color="#e0594b"/>
+-            <stop offset="38%" stop-color="#c0392b"/>
+-            <stop offset="100%" stop-color="#7a1f15"/>
+-          </linearGradient>
+-          <linearGradient id="carRoofGrad" x1="0" y1="0" x2="0" y2="1">
+-            <stop offset="0%"  stop-color="#d3493b"/>
+-            <stop offset="100%" stop-color="#8e2418"/>
+-          </linearGradient>
+-          <linearGradient id="glassGrad" x1="0" y1="0" x2="1" y2="1">
+-            <stop offset="0%"   stop-color="#eaf6ff" stop-opacity="0.95"/>
+-            <stop offset="55%"  stop-color="#9cc9e8" stop-opacity="0.82"/>
+-            <stop offset="100%" stop-color="#4a7fa8" stop-opacity="0.78"/>
+-          </linearGradient>
+-          <radialGradient id="headlightGrad" cx="38%" cy="32%" r="68%">
+-            <stop offset="0%"  stop-color="#fffef6"/>
+-            <stop offset="55%" stop-color="#fdf0a8"/>
+-            <stop offset="100%" stop-color="#c79a0d"/>
+-          </radialGradient>
+-          <linearGradient id="grilleGrad" x1="0" y1="0" x2="0" y2="1">
+-            <stop offset="0%"  stop-color="#3a3a42"/>
+-            <stop offset="100%" stop-color="#101014"/>
+-          </linearGradient>
+-          <linearGradient id="bumperGrad" x1="0" y1="0" x2="0" y2="1">
+-            <stop offset="0%"  stop-color="#8a2419"/>
+-            <stop offset="100%" stop-color="#551208"/>
+-          </linearGradient>
+-          <linearGradient id="chromeGrad" x1="0" y1="0" x2="1" y2="0">
+-            <stop offset="0%"  stop-color="#7d8896"/>
+-            <stop offset="50%" stop-color="#eef2f5"/>
+-            <stop offset="100%" stop-color="#7d8896"/>
+-          </linearGradient>
+-          <radialGradient id="tireGrad" cx="38%" cy="32%" r="68%">
+-            <stop offset="0%"  stop-color="#3c3c4a"/>
+-            <stop offset="65%" stop-color="#1a1a26"/>
+-            <stop offset="100%" stop-color="#08080d"/>
+-          </radialGradient>
+-          <radialGradient id="hubGrad" cx="35%" cy="28%" r="72%">
+-            <stop offset="0%"  stop-color="#f1f3f5"/>
+-            <stop offset="55%" stop-color="#aab4bd"/>
+-            <stop offset="100%" stop-color="#5d6873"/>
+-          </radialGradient>
+-          <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
+-            <feGaussianBlur stdDeviation="5"/>
+-          </filter>
+-        </defs>
+-
+-        <!-- Road -->
+-        <rect x="-1000" y="325" width="3000" height="60" fill="#121b2d"/>
+-        <line x1="-1000" y1="325" x2="3000" y2="325" stroke="#2a3a5a" stroke-width="2"/>
+-        <line x1="-1000" y1="355" x2="3000" y2="355" stroke="#eab308" stroke-width="4" stroke-dasharray="40 30" opacity="0.6"/>
+-
+-        <!-- CAR SVG removed -->
+-
+-        <!-- Control box (Hidden) -->
+-        <g transform="translate(-30, -70) scale(1.4)" style="display:none;">
+-          <rect x="24" y="118" width="130" height="130" rx="18" fill="#101d36" stroke="#2d4a7a" stroke-width="1.5"/>
+-          <rect x="32" y="128" width="114" height="28" rx="9" fill="#0a1428"/>
+-          <text x="89" y="147" fill="#5b6b8c" font-size="10" font-family="Inter,sans-serif" font-weight="700" text-anchor="middle">CONTROL</text>
+-          <circle cx="56" cy="190" r="14" fill="#ef4444" id="box-led"/>
+-          <text x="78" y="184" fill="#5b6b8c" font-size="9" font-family="Inter,sans-serif" font-weight="600">STATUS</text>
+-          <text x="78" y="200" fill="#f87171" font-size="13" font-family="Inter,sans-serif" font-weight="800" id="box-status-txt">CLOSED</text>
+-          <rect x="34" y="222" width="110" height="16" rx="6" fill="#0a1428"/>
+-          <text x="89" y="233" fill="#5b6b8c" font-size="9" font-family="monospace" text-anchor="middle">SPAZE-01</text>
+-        </g>
+-
+-        <!-- Tap Card replacing Control Box -->
+-        <foreignObject x="20" y="99" width="180" height="236">
+-          <div xmlns="http://www.w3.org/1999/xhtml" style="height:100%; display:flex;">
+-            <div class="tap-card" id="tap-card" style="width:100%; height:100%; margin:0; padding:16px;">
+-              <!-- default state -->
+-              <div class="tap-ring" id="tap-ring"><i class="ti ti-credit-card" id="tap-icon"></i></div>
+-              <div class="tap-title" id="tap-title">Tap Your Card to Enter</div>
+-              <div class="tap-sub" id="tap-sub">Hold your RFID card near the reader</div>
+-
+-              <!-- card info overlay (green success) -->
+-              <div class="card-info" id="card-info">
+-                <div class="card-check"><i class="ti ti-check"></i></div>
+-                <div class="card-name" id="card-name">—</div>
+-                <div class="card-plate" id="card-plate">—</div>
+-                <div class="card-no" id="card-no">—</div>
+-              </div>
+-            </div>
+-          </div>
+-        </foreignObject>
+-
+-        <!-- Available Slots perfectly centered on the screen axis -->
+-        <foreignObject x="260" y="170" width="200" height="120">
+-          <div xmlns="http://www.w3.org/1999/xhtml" style="height:100%; display:flex; justify-content:center; align-items:center;">
+-            <div class="slots-hero" style="display:flex; flex-direction:column; align-items:center; gap:0;">
+-              <div class="slots-label" style="font-size:18px; font-weight:800; letter-spacing:2px; color:#f8fafc; text-transform:uppercase; margin-bottom:4px; text-shadow:0 2px 4px rgba(0,0,0,0.5);">AVAILABLE SLOTS</div>
+-              <div class="slots-number" id="slots-available" style="font-size:82px; font-weight:900; line-height:1; color:#4ade80; font-variant-numeric:tabular-nums; letter-spacing:-2px; text-shadow:0px 4px 24px rgba(74,222,128,0.3);">6</div>
+-            </div>
+-          </div>
+-        </foreignObject>
+-
+-        <!-- Gate post -->
+-        <rect x="200" y="99" width="28" height="236" rx="10" fill="#243352" stroke="#2d4a7a" stroke-width="1.5"/>
+-
+-        <!-- Barrier arm: CLOSED=rotate(0deg) horizontal, OPEN=rotate(-90deg) pataas -->
+-        <g id="barrier-arm" style="transform-origin:214px 110px;transform:rotate(0deg);transition:transform 0.9s cubic-bezier(0.4,0,0.2,1)">
+-          <rect x="214" y="99" width="498" height="22" rx="11" fill="#1a2438" stroke="#2d4a7a" stroke-width="1.5"/>
+-          <rect x="214" y="101" width="496" height="18" rx="9" fill="url(#bstripe)"/>
+-          <circle cx="702" cy="110" r="11" fill="#ef4444" stroke="#0d1626" stroke-width="2"/>
+-          <circle cx="214" cy="110" r="15" fill="#2563eb" stroke="#1d4ed8" stroke-width="1.5"/>
+-        </g>
+-
+-
+-      </svg>
++    <div class="kiosk-container">
++      <div class="tap-card" id="tap-card">
++        <!-- default state -->
++        <div class="tap-ring" id="tap-ring"><i class="ti ti-credit-card" id="tap-icon"></i></div>
++        <div class="tap-title" id="tap-title">Tap Your Card to Enter</div>
++        <div class="tap-sub" id="tap-sub">Hold your RFID card near the reader</div>
++
++        <!-- card info overlay (green success) -->
++        <div class="card-info" id="card-info">
++          <div class="card-check"><i class="ti ti-check"></i></div>
++          <div class="card-name" id="card-name">—</div>
++          <div class="card-plate" id="card-plate">—</div>
++          <div class="card-no" id="card-no">—</div>
++        </div>
++
++        <!-- printing overlay (minimal layout inside card) -->
++        <div class="print-info" id="print-info">
++          <div class="print-led-indicator" id="print-led-ind"><i class="ti ti-printer" id="print-state-icon"></i></div>
++          <div class="print-state-title" id="print-state-title">Printing ticket...</div>
++          <div class="print-state-sub" id="print-state-sub">Please wait</div>
++          <div class="print-state-desc" id="print-state-desc"></div>
++        </div>
++      </div>
++
++      <div class="slots-hero">
++        <div class="slots-label">AVAILABLE SLOTS</div>
++        <div class="slots-number" id="slots-available">--</div>
++      </div>
+     </div>
+     <div class="hero-bottom"></div>
+@@ -395,9 +294,10 @@
+       WELCOME_BANNER= document.getElementById('welcome-banner'),
+       WELCOME_TEXT  = document.getElementById('welcome-banner-text'),
+-      PRINT_OVERLAY = document.getElementById('print-overlay'),
+-      PRINT_TITLE   = document.getElementById('print-title'),
+-      PRINT_SUB     = document.getElementById('print-sub'),
+-      PRINT_LED     = document.getElementById('print-led'),
+-      PRINT_ICON    = document.getElementById('print-icon'),
++      PRINT_INFO        = document.getElementById('print-info'),
++      PRINT_LED_IND     = document.getElementById('print-led-ind'),
++      PRINT_STATE_ICON  = document.getElementById('print-state-icon'),
++      PRINT_STATE_TITLE = document.getElementById('print-state-title'),
++      PRINT_STATE_SUB   = document.getElementById('print-state-sub'),
++      PRINT_STATE_DESC  = document.getElementById('print-state-desc'),
+       TAP_CARD      = document.getElementById('tap-card'),
+       TAP_RING      = document.getElementById('tap-ring'),
+@@ -442,10 +342,10 @@
+ 
+ function applyTicketConfig(cfg){
+-  WELCOME_TEXT.textContent=(cfg||{}).CenterText||'WELCOME'
++  if (WELCOME_TEXT) WELCOME_TEXT.textContent=(cfg||{}).CenterText||'WELCOME'
+   const raw = parseInt((cfg||{}).RelayDurationMsTapcard)
+   if(!isNaN(raw) && raw > 0){
+     gateMs = raw
+     // sync barrier arm CSS transition to the relay duration
+-    ARM.style.transition = `transform ${(gateMs/1000).toFixed(2)}s cubic-bezier(0.4,0,0.2,1)`
++    if (ARM) ARM.style.transition = `transform ${(gateMs/1000).toFixed(2)}s cubic-bezier(0.4,0,0.2,1)`
+   }
+ }
+@@ -462,6 +362,6 @@
+   // Start the fade out by removing the show class
+   CARD_INFO.classList.remove('show');
++  if (PRINT_INFO) PRINT_INFO.classList.remove('show');
+   
+-  // Wait for the 0.35s CSS opacity transition to finish before resetting the colors and text
+   if (resetUiTimer) clearTimeout(resetUiTimer);
+   resetUiTimer = setTimeout(() => {
+@@ -471,4 +371,15 @@
+     TAP_SUB.textContent='Hold your RFID card near the reader'
+     CARD_INFO.className='card-info'
++    if (PRINT_INFO) {
++      PRINT_INFO.className = 'print-info';
++      PRINT_STATE_TITLE.textContent = 'Printing ticket...';
++      PRINT_STATE_SUB.textContent = 'Please wait';
++      PRINT_STATE_DESC.textContent = '';
++      PRINT_LED_IND.style.background = 'rgba(251,191,36,0.15)';
++      PRINT_LED_IND.style.borderColor = '#fbbf24';
++      PRINT_LED_IND.style.animation = 'none';
++      PRINT_STATE_ICON.className = 'ti ti-printer';
++      PRINT_STATE_ICON.style.color = '#fbbf24';
++    }
+   }, 400);
+ }
+@@ -572,9 +483,10 @@
+ /* ── Barrier ── */
+ function setBarrier(open){
+-  ARM.style.transform = open ? 'rotate(-90deg)' : 'rotate(0deg)'
+-  BOX_LED.setAttribute('fill', open ? '#22c55e' : '#ef4444')
+-  BOX_ST.textContent = open ? 'OPEN' : 'CLOSED'
+-  BOX_ST.setAttribute('fill', open ? '#4ade80' : '#f87171')
+-  WELCOME_BANNER.classList.toggle('hidden', open)
++  if (ARM) ARM.style.transform = open ? 'rotate(-90deg)' : 'rotate(0deg)'
++  if (BOX_LED) BOX_LED.setAttribute('fill', open ? '#22c55e' : '#ef4444')
++  if (BOX_ST) {
++    BOX_ST.textContent = open ? 'OPEN' : 'CLOSED'
++    BOX_ST.setAttribute('fill', open ? '#4ade80' : '#f87171')
++  }
+ }
+ 
+@@ -612,28 +524,33 @@
+   printStartTime = Date.now()          // record when printing started
+ 
+-  // Reset confirm row first
+-  const confirmRow = document.getElementById('print-confirm-row')
+-  confirmRow.style.display = 'none'
+-  document.getElementById('print-icon-wrap').style.background = 'rgba(251,191,36,.12)'
+-  document.getElementById('print-icon-wrap').style.borderColor = 'rgba(251,191,36,.4)'
+-
+-  // Show overlay in printing state
+-  PRINT_TITLE.textContent = 'Printing ticket...'
+-  PRINT_SUB.textContent   = 'Please wait'
+-  PRINT_LED.style.background = '#fbbf24'
+-  PRINT_LED.style.animation  = 'blink 1s infinite'
+-  PRINT_ICON.style.color     = '#fbbf24'
+-  PRINT_OVERLAY.style.display = 'flex'
++  // Show print state in card
++  TAP_CARD.classList.add('printing')
++  TAP_CARD.classList.remove('success','error','expired','already-parked')
++  CARD_INFO.classList.remove('show')
++
++  if (PRINT_INFO) {
++    PRINT_STATE_TITLE.textContent = 'Printing ticket...'
++    PRINT_STATE_SUB.textContent   = 'Please wait'
++    PRINT_STATE_DESC.textContent  = ''
++    PRINT_LED_IND.style.background = 'rgba(251,191,36,0.15)'
++    PRINT_LED_IND.style.borderColor = '#fbbf24'
++    PRINT_LED_IND.style.animation  = 'none'
++    PRINT_STATE_ICON.className     = 'ti ti-printer'
++    PRINT_STATE_ICON.style.color     = '#fbbf24'
++    PRINT_INFO.classList.add('show')
++  }
+ 
+   // After 1.4s: show ticket printed + waiting for confirmation
+   printAnimTimer = setTimeout(() => {
+-    PRINT_TITLE.textContent = 'Ticket printed \u2713'
+-    PRINT_SUB.textContent   = ''
+-    PRINT_LED.style.background = '#22c55e'
+-    PRINT_LED.style.animation  = 'none'
+-    PRINT_ICON.style.color     = '#4ade80'
+-    document.getElementById('print-icon-wrap').style.background   = 'rgba(34,197,94,.12)'
+-    document.getElementById('print-icon-wrap').style.borderColor  = 'rgba(34,197,94,.4)'
+-    confirmRow.style.display = 'flex'
++    if (PRINT_INFO) {
++      PRINT_STATE_TITLE.textContent = 'Ticket Printed \u2713'
++      PRINT_STATE_SUB.textContent   = 'Attendant Confirming'
++      PRINT_STATE_DESC.textContent  = 'Please wait...'
++      PRINT_LED_IND.style.background = 'rgba(34,197,94,0.15)'
++      PRINT_LED_IND.style.borderColor = '#22c55e'
++      PRINT_LED_IND.style.animation  = 'none'
++      PRINT_STATE_ICON.className     = 'ti ti-check'
++      PRINT_STATE_ICON.style.color     = '#4ade80'
++    }
+   }, 1400)
+ 
+@@ -661,11 +578,9 @@
+       })
+       .catch(() => {})
+-  }, 3000)  // Reduced from 1500 ms — cuts upstream HTTP calls 50% on ARM
++  }, 3000)
+ 
+   // Safety auto-close after 30 seconds if attendant never confirms
+   printWaitTimer = setTimeout(() => {
+     if (printPollInterval) clearInterval(printPollInterval)
+-    PRINT_OVERLAY.style.display = 'none'
+-    confirmRow.style.display = 'none'
+     resetTapCard()
+   }, 30000)
+@@ -684,32 +599,34 @@
+     'device: ' + (data.serialNo || 'spaze-01')
+ 
+-  const overlayVisible = PRINT_OVERLAY.style.display === 'flex'
++  const overlayVisible = PRINT_INFO && PRINT_INFO.classList.contains('show')
+   // Keep overlay on screen long enough to be visible (at least 5 seconds)
+   const showMs = Math.max(gateMs, 5000)
+ 
+-  if (overlayVisible) {
+-    // Overlay was in "Waiting" state — attendant just confirmed, switch to gate-open
+-    PRINT_TITLE.textContent = 'Gate Opening...'
+-    PRINT_SUB.textContent   = 'Please proceed'
+-    PRINT_LED.style.background = '#22c55e'
+-    PRINT_LED.style.animation  = 'blink 0.5s infinite'
+-    PRINT_ICON.className = 'ti ti-door-enter'
+-    PRINT_ICON.style.color = '#4ade80'
+-    document.getElementById('print-icon-wrap').style.background  = 'rgba(34,197,94,.15)'
+-    document.getElementById('print-icon-wrap').style.borderColor = 'rgba(34,197,94,.5)'
+-    document.getElementById('print-confirm-row').style.display = 'none'
+-  } else {
+-    // No prior Print event (backend sent only Print+GateOpen)
+-    // Show brief confirmation screen before opening
+-    PRINT_TITLE.textContent = 'Ticket Printed \u2713'
+-    PRINT_SUB.textContent   = 'Gate opening — please proceed'
+-    PRINT_LED.style.background = '#22c55e'
+-    PRINT_LED.style.animation  = 'none'
+-    PRINT_ICON.className = 'ti ti-printer'
+-    PRINT_ICON.style.color = '#4ade80'
+-    document.getElementById('print-icon-wrap').style.background  = 'rgba(34,197,94,.12)'
+-    document.getElementById('print-icon-wrap').style.borderColor = 'rgba(34,197,94,.4)'
+-    document.getElementById('print-confirm-row').style.display = 'none'
+-    PRINT_OVERLAY.style.display = 'flex'
++  if (PRINT_INFO) {
++    if (overlayVisible) {
++      // Overlay was in "Waiting" state — attendant just confirmed, switch to gate-open
++      PRINT_STATE_TITLE.textContent = 'Gate Opening...'
++      PRINT_STATE_SUB.textContent   = 'Please proceed'
++      PRINT_STATE_DESC.textContent  = ''
++      PRINT_LED_IND.style.background = 'rgba(34,197,94,0.18)'
++      PRINT_LED_IND.style.borderColor = '#22c55e'
++      PRINT_LED_IND.style.animation  = 'none'
++      PRINT_STATE_ICON.className = 'ti ti-door-enter'
++      PRINT_STATE_ICON.style.color = '#4ade80'
++    } else {
++      // No prior Print event (backend sent only Print+GateOpen)
++      // Show brief confirmation screen before opening
++      TAP_CARD.classList.add('printing')
++      TAP_CARD.classList.remove('success','error','expired','already-parked')
++      PRINT_STATE_TITLE.textContent = 'Ticket Printed \u2713'
++      PRINT_STATE_SUB.textContent   = 'Gate opening — please proceed'
++      PRINT_STATE_DESC.textContent  = ''
++      PRINT_LED_IND.style.background = 'rgba(34,197,94,0.15)'
++      PRINT_LED_IND.style.borderColor = '#22c55e'
++      PRINT_LED_IND.style.animation  = 'none'
++      PRINT_STATE_ICON.className = 'ti ti-door-enter'
++      PRINT_STATE_ICON.style.color = '#4ade80'
++      PRINT_INFO.classList.add('show')
++    }
+   }
+ 
+@@ -719,5 +636,4 @@
+   // Close overlay and barrier after showMs
+   resetTimer = setTimeout(() => {
+-    PRINT_OVERLAY.style.display = 'none'
+     setBarrier(false)
+     resetTapCard()
+@@ -730,4 +646,15 @@
+   const type = (d.type || '').toLowerCase()
+   const trigger = (d.ActionTrigger || d.actionTrigger || '').toLowerCase()
++
++  // Handle real-time slot count updates from either gate
++  if (type === 'slotupdate' || type === 'slotUpdate') {
++    const numEl = document.getElementById('slots-available')
++    if (numEl) {
++      const free = d.available
++      numEl.textContent = free
++      numEl.className = 'slots-number' + (free === 0 ? ' full' : free <= 2 ? ' low' : '')
++    }
++    return
++  }
+ 
+   // Ignore exit/out actions on this entrance inlet display
+@@ -905,5 +832,7 @@
+                 if (a.get("InAction") or "") and not (a.get("OutAction") or "")
+             )
+-            cached_available_slots = {"available": max(0, capacity - occupied), "capacity": capacity}
++            # Only update if we haven't received a highly-accurate instant SSE slot update in the last 5 seconds
++            if time.time() - cached_available_slots.get("last_sse_update", 0) > 5:
++                cached_available_slots = {"available": max(0, capacity - occupied), "capacity": capacity}
+         except Exception as ex:
+             print(f"[slots] fetch failed: {ex}")
+@@ -912,4 +841,5 @@
+ 
+ def sse_relay():
++    global cached_available_slots
+     while True:
+         try:
+@@ -941,9 +871,26 @@
+ 
+                                 event_serial = d.get('serialNo') or d.get('SerialNo') or ''
++                                at = (d.get('actionType') or d.get('ActionType') or d.get('type') or '').lower()
++
++                                # Real-time Slot updates based on entry/exit gate operations
++                                if 'gateopen' in at or 'gate_open' in at:
++                                    capacity = cached_available_slots.get("capacity", 100)
++                                    current_avail = cached_available_slots.get("available", 100)
++                                    if event_serial == "2043A814964F": # Entry Gate
++                                        new_avail = max(0, current_avail - 1)
++                                    elif event_serial == "ECC9FF14C76F": # Exit Gate
++                                        new_avail = min(capacity, current_avail + 1)
++                                    else:
++                                        new_avail = current_avail
++                                    
++                                    if new_avail != current_avail or "last_sse_update" not in cached_available_slots:
++                                        cached_available_slots["available"] = new_avail
++                                        cached_available_slots["last_sse_update"] = time.time()
++                                        broadcast(json.dumps({'type': 'slotUpdate', 'available': new_avail}))
++
+                                 if device_serial_no and event_serial and event_serial != device_serial_no:
+                                     continue
+ 
+-                                at = (d.get('actionType') or d.get('ActionType') or d.get('type') or '').lower()
+-                                # Forward any card/gate/print event
++                                # Forward any card/gate/print event for this device
+                                 if (d.get('type') in ('cardtap', 'cardTap', 'printTicket')
+                                         or 'gateopen' in at or 'gate' in at
